@@ -82,7 +82,7 @@ function Scan({ labels }: Pick<StepArtProps, 'labels'>) {
 /** 02 — the menu opens in the browser: the same split cover as in the hero, then the rows arrive. */
 function Open({ labels }: Pick<StepArtProps, 'labels'>) {
   return (
-    <div className="absolute left-1/2 top-4 h-[13.5rem] w-[9.25rem] -translate-x-1/2 overflow-hidden rounded-t-[1.4rem] border-[3px] border-b-0 border-ink bg-cream">
+    <div className="absolute left-1/2 top-4 h-[13.5rem] w-[10rem] -translate-x-1/2 overflow-hidden rounded-t-[1.4rem] border-[3px] border-b-0 border-ink bg-cream">
       <div className="flex items-center gap-1.5 border-b border-line bg-paper px-2.5 py-1.5">
         <Globe className="size-3 text-muted" strokeWidth={2.2} />
         <span className="truncate text-[11px] font-medium text-ink-soft">{labels.domain}</span>
@@ -113,10 +113,10 @@ function Open({ labels }: Pick<StepArtProps, 'labels'>) {
 
         {/* the cover, splitting */}
         <m.div
-          className="absolute inset-x-0 top-0 flex h-1/2 items-end justify-center bg-green-deep pb-1"
+          className="absolute inset-x-0 top-0 flex h-1/2 items-end justify-center bg-green-deep pb-3"
           variants={{ hidden: { y: 0 }, show: { y: '-102%', transition: { duration: 0.75, delay: 0.3, ease: EASE } } }}
         >
-          <Mark size={22} className="translate-y-1/2 text-gold" />
+          <Mark size={22} className="text-gold" />
         </m.div>
         <m.div
           className="absolute inset-x-0 bottom-0 h-1/2 bg-green-deep"

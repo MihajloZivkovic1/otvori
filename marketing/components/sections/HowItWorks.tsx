@@ -17,12 +17,14 @@ interface HowItWorksProps {
 
 export function HowItWorks({ content, showMore = true, heading = true }: HowItWorksProps) {
   const { how, demoMenu, features } = content;
+  // Without the section heading (on /kako-radi the page h1 sits right above) the step titles move up one level.
+  const StepHeading = heading ? 'h3' : 'h2';
   const ui = demoMenu.ui.primary;
   const labels = {
     table: `${ui.table} ${demoMenu.tableNumber}`,
     send: ui.send,
     accept: features.visuals.order.accept,
-    domain: 'tvojlokal.otvori.menu',
+    domain: 'lokal.otvori.menu',
   };
 
   return (
@@ -36,10 +38,10 @@ export function HowItWorks({ content, showMore = true, heading = true }: HowItWo
               <article className="card h-full p-4 pb-7 sm:p-5 sm:pb-8">
                 <StepArt kind={step.key} labels={labels} />
                 <div className="mt-6 flex items-baseline gap-3 px-1.5">
-                  <span aria-hidden="true" className="font-display text-[2.5rem] leading-none text-terra/35">
+                  <span aria-hidden="true" className="font-display text-[2.5rem] leading-none text-terra/80">
                     {String(index + 1).padStart(2, '0')}
                   </span>
-                  <h3 className="text-[1.75rem]">{step.title}</h3>
+                  <StepHeading className="text-[1.75rem]">{step.title}</StepHeading>
                 </div>
                 <p className="mt-3 px-1.5 text-[1.0625rem] leading-relaxed text-ink-soft">{step.text}</p>
                 {step.note ? <p className="mt-3 px-1.5 text-[0.9375rem] leading-relaxed text-muted">{step.note}</p> : null}

@@ -12,11 +12,13 @@ import { formatRsd, links, pricing as prices, type BillingPeriod } from '@/lib/s
 interface PricingPlansProps {
   copy: SiteContent['pricing'];
   cta: string;
+  /** h3 under the landing page's section heading, h2 on /cene where the page h1 is the only heading above. */
+  planHeading?: 'h2' | 'h3';
 }
 
 const PERIODS: BillingPeriod[] = ['monthly', 'yearly'];
 
-export function PricingPlans({ copy, cta }: PricingPlansProps) {
+export function PricingPlans({ copy, cta, planHeading: PlanHeading = 'h3' }: PricingPlansProps) {
   const [period, setPeriod] = useState<BillingPeriod>('monthly');
   const radios = useRef<Array<HTMLButtonElement | null>>([]);
   const yearly = period === 'yearly';
@@ -88,7 +90,7 @@ export function PricingPlans({ copy, cta }: PricingPlansProps) {
       <ul data-own-cta="" className="mx-auto mt-10 grid max-w-4xl gap-6 md:grid-cols-2 md:items-stretch">
         {/* Starter */}
         <li className="card flex flex-col p-7 sm:p-8">
-          <h3 className="text-[1.75rem]">{copy.plans.starter.name}</h3>
+          <PlanHeading className="text-[1.75rem]">{copy.plans.starter.name}</PlanHeading>
           <p className="mt-1 text-ink-soft">{copy.plans.starter.forWho}</p>
           <p className="mt-6 flex flex-wrap items-baseline gap-x-2">
             <AnimatedNumber value={prices.starter[period]} className="font-display text-[3.25rem] font-semibold leading-none tracking-tight" />
@@ -121,7 +123,7 @@ export function PricingPlans({ copy, cta }: PricingPlansProps) {
           <p className="absolute -top-3.5 left-7 rounded-full bg-gold px-3.5 py-1 text-[0.8125rem] font-bold uppercase tracking-wider text-green-deep sm:left-8">
             {copy.popular}
           </p>
-          <h3 className="text-[1.75rem] md:mt-3">{copy.plans.pro.name}</h3>
+          <PlanHeading className="text-[1.75rem] md:mt-3">{copy.plans.pro.name}</PlanHeading>
           <p className="mt-1 text-on-green-muted">{copy.plans.pro.forWho}</p>
           <p className="mt-6 flex flex-wrap items-baseline gap-x-2">
             <AnimatedNumber value={prices.pro[period]} className="font-display text-[3.25rem] font-semibold leading-none tracking-tight" />

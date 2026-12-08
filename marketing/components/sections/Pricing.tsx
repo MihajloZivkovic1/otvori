@@ -21,7 +21,7 @@ export function Pricing({ content, heading = true, showMore = true }: PricingPro
         {heading ? <SectionHeading id="cene-naslov" eyebrow={pricing.eyebrow} title={pricing.title} sub={pricing.sub} align="center" /> : null}
 
         <Reveal className={heading ? 'mt-10' : ''}>
-          <PricingPlans copy={pricing} cta={cta.primary} />
+          <PricingPlans copy={pricing} cta={cta.primary} planHeading={heading ? 'h3' : 'h2'} />
         </Reveal>
 
         <Reveal className="mx-auto mt-10 max-w-4xl text-center">

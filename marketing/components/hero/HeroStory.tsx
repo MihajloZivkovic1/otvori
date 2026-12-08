@@ -329,7 +329,7 @@ export function HeroStory({ menu, story, cover }: HeroStoryProps) {
               type="button"
               aria-pressed={active}
               onClick={() => jumpTo(index as Stage)}
-              className="group flex min-h-11 items-center gap-1.5 rounded-full px-2"
+              className="group flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2"
             >
               <span
                 className={cn(

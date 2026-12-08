@@ -9,11 +9,11 @@ import { getContent } from '@/content';
 import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
-// Display: Fraunces (soft, warm serif — reads like a printed menu). Text: Instrument Sans.
-// Both carry latin-ext, so š č ć ž đ come from the real font and not a fallback.
+// Display: Fraunces (warm serif — reads like a printed menu). Text: Instrument Sans.
+// Both carry latin-ext, so š č ć ž đ come from the real font and not a fallback. Only the weight axis is loaded:
+// adding Fraunces' SOFT and opsz axes more than doubles the font download (262 KB instead of ~120 KB).
 const fraunces = Fraunces({
   subsets: ['latin', 'latin-ext'],
-  axes: ['SOFT', 'opsz'],
   variable: '--font-fraunces',
   display: 'swap',
 });

@@ -53,7 +53,7 @@ export function Roles({ content }: { content: Pick<SiteContent, 'pages'> }) {
           <ol className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
             {page.rollout.map((step, index) => (
               <Reveal as="li" key={step.title} delay={index * 0.1} className="relative border-t-2 border-ink pt-5">
-                <span aria-hidden="true" className="font-display text-[2.5rem] leading-none text-terra/40">
+                <span aria-hidden="true" className="font-display text-[2.5rem] leading-none text-terra/80">
                   {String(index + 1).padStart(2, '0')}
                 </span>
                 <h3 className="mt-2 text-[1.375rem]">{step.title}</h3>
