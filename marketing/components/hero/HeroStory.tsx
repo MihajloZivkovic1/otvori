@@ -245,7 +245,7 @@ export function HeroStory({ menu, story, cover }: HeroStoryProps) {
               {stage === 3 ? (
                 <m.div
                   key="sent"
-                  className="absolute inset-0 flex flex-col items-center justify-center bg-cream px-6 text-center"
+                  className="absolute inset-0 flex flex-col items-center justify-center bg-cream px-6 pb-24 text-center"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
