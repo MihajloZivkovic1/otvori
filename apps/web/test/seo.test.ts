@@ -1,42 +1,64 @@
 import { describe, expect, it } from 'vitest';
-import { pricing } from '../src/config';
-import { en } from '../src/i18n/en';
-import { sr } from '../src/i18n/sr';
-import { faqItems, faqPageSchema, organizationSchema, softwareSchema } from '../src/seo';
+import sitemap from '@/app/sitemap';
+import { getContent } from '@/content';
+import { breadcrumbSchema, faqSchema, languageAlternates, pageMetadata, softwareSchema } from '@/lib/seo';
+import { pricing } from '@/lib/site';
 
-const site = new URL('https://otvori.menu');
+const sr = getContent('sr');
+const en = getContent('en');
 
 describe('structured data', () => {
-  it('builds the FAQPage from the same entries the page renders', () => {
-    for (const dict of [sr, en]) {
-      const items = faqItems(dict);
-      const schema = faqPageSchema(items);
-      expect(schema['@type']).toBe('FAQPage');
-      expect(schema.mainEntity).toHaveLength(items.length);
-      expect(schema.mainEntity[0]).toEqual({
-        '@type': 'Question',
-        name: items[0]!.q,
-        acceptedAnswer: { '@type': 'Answer', text: items[0]!.a },
-      });
-    }
+  it('lists the two monthly plans and the free trial as offers', () => {
+    const schema = softwareSchema(sr);
+    expect(schema['@type']).toBe('SoftwareApplication');
+    expect(schema.offers.map((offer) => offer.price)).toEqual([pricing.starter.monthly, pricing.pro.monthly, 0]);
+    expect(schema.offers[0]).toMatchObject({ priceCurrency: 'RSD', url: 'https://otvori.menu/cene/' });
+    expect(softwareSchema(en).offers[0]?.url).toBe('https://otvori.menu/en/pricing/');
   });
 
-  it('prices the two plans per month and lists the free trial', () => {
-    const schema = softwareSchema({ site, canonical: 'https://otvori.menu/', description: 'x', locales: ['sr', 'en'] });
-    const offers = schema.offers as { name: string; price: number; url: string }[];
-    expect(offers.map((o) => [o.name, o.price])).toEqual([
-      ['Starter', pricing.starter.monthly],
-      ['Pro', pricing.pro.monthly],
-      ['Free trial', 0],
+  it('turns the FAQ groups into one FAQPage', () => {
+    const schema = faqSchema(sr.faq.groups);
+    const count = sr.faq.groups.reduce((sum, group) => sum + group.items.length, 0);
+    expect(schema.mainEntity).toHaveLength(count);
+    expect(schema.mainEntity[0]).toMatchObject({ '@type': 'Question', acceptedAnswer: { '@type': 'Answer' } });
+  });
+
+  it('numbers breadcrumbs from the home page', () => {
+    const schema = breadcrumbSchema([
+      { name: 'otvori', path: '/' },
+      { name: 'Cene', path: '/cene/' },
     ]);
-    expect(offers[0]!.url).toBe('https://otvori.menu/#cene');
-    expect(JSON.stringify(schema)).toContain('"unitCode":"MON"');
-    expect(JSON.stringify(schema)).toContain(`"value":${pricing.trialDays},"unitCode":"DAY"`);
+    expect(schema.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'otvori', item: 'https://otvori.menu/' },
+      { '@type': 'ListItem', position: 2, name: 'Cene', item: 'https://otvori.menu/cene/' },
+    ]);
+  });
+});
+
+describe('metadata', () => {
+  it('points every translated page at its counterpart', () => {
+    expect(languageAlternates('pricing')).toEqual({ 'sr-Latn': '/cene/', en: '/en/pricing/', 'x-default': '/cene/' });
+    const meta = pageMetadata(en, 'home');
+    expect(meta.alternates).toEqual({ canonical: '/en/', languages: { 'sr-Latn': '/', en: '/en/', 'x-default': '/' } });
+    expect(meta.openGraph).toMatchObject({ locale: 'en_US', url: '/en/' });
   });
 
-  it('names the organisation with its logo and city', () => {
-    const schema = organizationSchema(site);
-    expect(schema.logo).toBe('https://otvori.menu/icons/icon-512.png');
-    expect(schema.address.addressCountry).toBe('RS');
+  it('uses the share image of the language', () => {
+    expect(JSON.stringify(pageMetadata(sr, 'home').openGraph)).toContain('/og.png');
+    expect(JSON.stringify(pageMetadata(en, 'home').openGraph)).toContain('/og-en.png');
+  });
+});
+
+describe('sitemap', () => {
+  const urls = sitemap().map((entry) => entry.url);
+
+  it('lists both languages, the blog and every published post, and nothing under /print/', () => {
+    expect(urls).toContain('https://otvori.menu/');
+    expect(urls).toContain('https://otvori.menu/en/');
+    expect(urls).toContain('https://otvori.menu/en/pricing/');
+    expect(urls).toContain('https://otvori.menu/blog/');
+    expect(urls).toContain('https://otvori.menu/blog/kako-napraviti-qr-meni-za-restoran/');
+    expect(urls.some((url) => url.includes('/print/'))).toBe(false);
+    expect(new Set(urls).size).toBe(urls.length);
   });
 });

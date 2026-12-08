@@ -66,17 +66,16 @@
 	}
 }
 
-# Apex: the marketing site (apps/web, Astro static output). Pretty URLs end with a slash.
+# Apex: the marketing site (apps/web, Next.js static export). Pretty URLs end with a slash.
 {$DOMAIN} {
 	import security
 	header X-Frame-Options DENY
 	encode zstd gzip
 	root * /srv/web
-	@hashed path /_astro/*
+	# Scripts, styles and fonts are content-hashed by the build.
+	@hashed path /_next/static/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
-	@fonts path /fonts/*
-	header @fonts Cache-Control "public, max-age=2592000"
-	@pages not path /_astro/* /fonts/* /icons/* /favicon.* /og-*.png /robots.txt /sitemap*.xml
+	@pages not path /_next/static/* /icon* /apple-icon.png /favicon.* /og*.png /robots.txt /sitemap*.xml
 	header @pages Cache-Control "public, max-age=300"
 	try_files {path} {path}/index.html
 	file_server

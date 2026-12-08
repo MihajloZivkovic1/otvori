@@ -23,6 +23,14 @@
     "turbo": "^2.11.9",
     "typescript": "5.9.3"
   },
+  "overrides": {
+    "next": {
+      "sharp": "0.35.5"
+    },
+    "fontkit": {
+      "@swc/helpers": "0.5.23"
+    }
+  },
   "engines": {
     "node": ">=22"
   },
