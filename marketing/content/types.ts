@@ -55,6 +55,7 @@ export interface DemoUi {
   /** Plural forms for "stavka": [one, few, many]. */
   itemForms: [string, string, string];
   send: string;
+  total: string;
   cart: string;
   emptyCart: string;
   callWaiter: string;

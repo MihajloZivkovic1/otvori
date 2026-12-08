@@ -176,7 +176,7 @@ export const sr: SiteContent = {
 
   demo: {
     eyebrow: 'Probaj odmah',
-    title: 'Sedi za sto 7 i naruči.',
+    title: 'Sedi za sto\u00a07 i naruči.',
     sub: 'Ovo je pravi klikabilan meni, ne snimak. Dodaj nešto u korpu, pošalji i gledaj kako narudžbina stiže konobaru.',
     hints: ['Dodaj stavke u korpu', 'Pošalji konobaru', 'Prihvati narudžbinu kao konobar'],
     guestLabel: 'Telefon gosta',
@@ -656,6 +656,7 @@ export const sr: SiteContent = {
         unavailable: 'Nema danas',
         itemForms: ['stavka', 'stavke', 'stavki'],
         send: 'Pošalji konobaru',
+        total: 'Ukupno',
         cart: 'Korpa',
         emptyCart: 'Korpa je prazna',
         callWaiter: 'Pozovi konobara',
@@ -688,6 +689,7 @@ export const sr: SiteContent = {
         unavailable: 'Not available today',
         itemForms: ['item', 'items', 'items'],
         send: 'Send to waiter',
+        total: 'Total',
         cart: 'Cart',
         emptyCart: 'Your cart is empty',
         callWaiter: 'Call waiter',
