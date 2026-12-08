@@ -10,8 +10,9 @@ square whose right side has swung open (32-unit grid, frame stroke 3.2, inner sq
 is lowercase "otvori" in Libre Baskerville **400**, plum `#7A3E48`, paper `#F7F2EB`, ink `#1F1A17`; the favicon tile is the
 mark at 75 % on a plum square with radius 7/32. The CMS uses `components/Wordmark.tsx` (`OtvoriMark` + `Wordmark`), the menu
 app inlines the mark in `components/Footer.tsx`, the PDF QR sheet draws the same paths with
-`apps/api/assets/fonts/LibreBaskerville-Regular.ttf`, the marketing site has `components/Mark.astro` + `Wordmark.astro`
-(icons via `scripts/icons.mjs`, OG images via `scripts/og.mjs`), the CMS icons via `scripts/make-icons.mjs`.
+`apps/api/assets/fonts/LibreBaskerville-Regular.ttf`, the marketing site has `components/brand/Mark.tsx` + `Wordmark.tsx`
+(icons and OG images via `scripts/assets.mjs`; its palette is cream / terracotta / dark green, not plum — see "Marketing site"),
+the CMS icons via `scripts/make-icons.mjs`.
 
 **Historical identifiers that deliberately keep old names** (renaming them would break existing installs, sessions and
 saved browser state for no user-visible gain): the repo and npm scope (`qr-menu`, `@qr-menu/*`), env var names, the refresh
@@ -29,7 +30,7 @@ manifests, docs, image names, domains, the superadmin seed `admin@otvori.menu`, 
 | `apps/api` | Express 5 API (Sequelize 6 + sequelize-typescript, Postgres 16) | Phase 1 (done) |
 | `apps/menu` | Public guest menu (React 19 + Vite 8 + Tailwind v4) | Phase 2 (done) |
 | `apps/cms` | Admin CMS (React 19 + Vite 8 + Tailwind v4, react-router data router, TanStack Query, react-hook-form) | Phase 3 (done) |
-| `apps/web` | Marketing site at the apex (Astro 7 static, Tailwind v4, no framework islands) | Phase 5 (done) |
+| `apps/web` | Marketing site at the apex (Next.js 16 static export, React 19, Tailwind v4, Framer Motion) | Phase 5, rebuilt 2026-12 |
 | `deploy/` | Production stack for one 1 GB droplet: compose file, two Dockerfiles, Caddyfile, deploy/backup/restore scripts, README | Phase 4 (done) |
 | `docs/` | `PRE-DEPLOY-AUDIT.md` (Phase 9a audit), `octopos.md` (what the Octopos API does + open questions), `DEMO.md` (end-to-end demo script), `PERMISSIONS.md` (owner/service route matrix, Phase 11) | Phase 9–11 |
 
@@ -64,8 +65,8 @@ npm run migrate               # umzug up      (apps/api: npm run migrate / migra
 npm run seed                  # demo data (dev only; real venues are created in the CMS at /admin/restaurants/new); re-runnable
 npm run create-superadmin:dev -w @qr-menu/api -- admin@x.y 'password'   # dev; prod image: npm run create-superadmin (dist)
 npm run dev                   # turbo: shared tsc --watch + api tsx watch (+ vite apps)
-npm run typecheck             # all workspaces (apps/web runs `astro check`)
-npm run lint                  # eslint in shared, api, cms, menu; prettier --check in web
+npm run typecheck             # all workspaces (apps/web runs `next typegen && tsc --noEmit`)
+npm run lint                  # eslint in every workspace
 npm test                      # every suite, turbo --concurrency=2 (api needs Postgres; uses "<db>_test" or TEST_DATABASE_URL)
 OWNER_PASSWORD=… npm run seed:fabrika -w @qr-menu/api -- --logo logo.png   # the real Fabrika Kafeterija venue (scripts/fabrika-menu.ts); replaces slug "fabrika"
 npm run seed:fabrika -w @qr-menu/api -- --photos-only   # live venue untouched; items without a photo get theirs from scripts/fabrika-photos.ts
@@ -84,7 +85,7 @@ name used in two categories gets the photo on both items).
 ## Stack rules
 
 - Node 22, TypeScript strict, **ESM everywhere** (`"type": "module"`, `module: NodeNext`, relative imports end in `.js`).
-- TypeScript **5.9.3**, pinned exactly in every workspace (typescript-eslint, ts-api-utils and `astro check` do not support
+- TypeScript **5.9.3**, pinned exactly in every workspace (typescript-eslint and ts-api-utils do not support
   TS 6/7; a nested `typescript@6` in the lockfile is a regression). Decorators are legacy `experimentalDecorators` with `useDefineForClassFields: false`.
   `emitDecoratorMetadata` is **off** (tsx/esbuild cannot emit it) → every `@Column` declares its `DataType` explicitly.
 - Express 5: async handlers may `throw`; rejections reach the error middleware. No try/catch boilerplate in controllers.
@@ -187,13 +188,14 @@ the compose file, the Caddy Dockerfile or the Deploy workflow.
   queue are not started, and a superadmin PATCH silently drops that module (the stored value is left alone, so a
   masked round-trip from the drawer never flips it). CMS: `useRestaurantContext().hasModule()` already includes the
   flag; the Modules page shows "Not available yet" instead of the mailto, the superadmin drawer disables the switch.
-  Menu app: nothing to do — it only ever sees the masked payload. Marketing site: `PUBLIC_FEATURE_PAYMENTS`
-  (build arg `FEATURE_PAYMENTS` of the Caddy image, GitHub variable `vars.FEATURE_PAYMENTS`) renders the payment
-  feature card and FAQ entry (`src/features.ts`, copy under `features.payments` / `faq.payments`); off by default.
+  Menu app: nothing to do — it only ever sees the masked payload. Marketing site: the Caddy image still
+  receives the build arg `FEATURE_PAYMENTS` (GitHub variable `vars.FEATURE_PAYMENTS`, exposed as
+  `PUBLIC_FEATURE_PAYMENTS`), but the rebuilt site has **no online-payment copy at all** — nothing reads the variable
+  until that copy is written (`apps/web/test/content.test.ts` asserts the copy never mentions payment).
 - **Mocks can never run in production**: `env.ts` forces `PAYMENTS_MOCK` and `POS_MOCK` to false when
   `NODE_ENV=production` (with a warning), and `app.ts` mounts `/dev/pay` only outside production *and* with the
   payments feature on. Tests: `apps/api/test/features.test.ts`, `apps/cms/test/features.test.tsx`,
-  `apps/web/test/features.test.ts`; the API suite runs with `FEATURE_PAYMENTS=true` (vitest env) and flips it per test.
+  `apps/web/test/content.test.ts`; the API suite runs with `FEATURE_PAYMENTS=true` (vitest env) and flips it per test.
 - **Storage in production = AWS S3** bucket `otvori-media` (eu-central-1), IAM user `otvori-api` limited to that
   bucket, bucket policy making `restaurants/*` public-read, `backups/*` private. `S3_ENDPOINT` empty ⇒ AWS (regional
   endpoint, virtual-hosted URLs, **no per-object ACL**); `S3_PUBLIC_BASE_URL` is the base of every image URL
@@ -816,70 +818,76 @@ sets the session flag and lets the app restore through the mocked `POST /api/aut
 
 ## Marketing site (`apps/web`)
 
-Stack: Astro 7 (`output: 'static'`, `trailingSlash: 'always'`, `compressHTML`, stylesheet inlined), TypeScript strict, Tailwind v4
-via `@tailwindcss/vite`, `@astrojs/sitemap`. **No React**: the only interactivity (SR/EN switch, monthly/yearly pricing, FAQ accordion,
-phone nav) is plain TypeScript in `src/scripts/*.ts` (`init*(root)` functions, < 1 KB gzipped, inlined by Astro). Design sources:
-`design/otvori-brand.html` for the brand (Phase 7) and the Phase 5 export `design/otvori.menu website.html` for the page structure,
-spacing and type scale only — its napkin motif is gone (Claude Design exports: markup in the `__bundler/template` script tag, fonts
-base64 in `__bundler/manifest`). Lighthouse mobile on the preview: 100/100/100/100 (sr), 99/100/100/100 (en).
+Rebuilt in December 2026 (the Astro site it replaced is in git history up to `main` @ 2026-12-08). Stack: Next.js 16 App
+Router as a **static export** (`output: 'export'`, `distDir: 'dist'`, `trailingSlash`), React 19, TypeScript strict,
+Tailwind v4 via `@tailwindcss/postcss` (tokens in `app/globals.css` `@theme`), Framer Motion through `LazyMotion` + `m.*`
+(`domAnimation` only — no `layout` animations), lucide-react, `next/font` (Fraunces for display, Instrument Sans for text,
+latin + latin-ext, fetched from Google **at build time** and self-hosted). No server, no API route, no image optimiser.
+`AGENTS.md` in the folder is written by Next and points at the bundled docs in `node_modules/next/dist/docs/` — this Next
+has breaking changes, read them before touching framework conventions. Research and the UX audit behind the redesign:
+`apps/web/NOTES.md`; run/checks/checklist: `apps/web/README.md`.
 
 ```bash
-npm run dev -w @qr-menu/web          # http://localhost:4321  ·  /en/  ·  /print/qr-card/?venue=…&table=7&qr=https://…
-npm run build|preview|typecheck|lint|test -w @qr-menu/web
-npm run icons -w @qr-menu/web        # regenerates public/favicon.* + icons/ from the glyph (sharp)
-npm run og -w @qr-menu/web           # renders public/og-sr.png / og-en.png with headless Chrome (CHROME_PATH)
+npm run dev -w @qr-menu/web          # http://localhost:4321  ·  /en/  ·  /blog/  ·  /print/qr-card/?venue=…&table=7&qr=https://…
+npm run build|preview|typecheck|lint|test -w @qr-menu/web     # build → apps/web/dist (what the Caddy image serves)
+npm run assets -w @qr-menu/web       # og.png, og-en.png, icons, favicon.ico with the system Chrome (CHROME_PATH)
 ```
 
-- `src/config.ts` holds **every outbound link** (sign in, register, demo menu `kafeterija.otvori.menu/t/1`, quote mailto
-  `zdravo@otvori.menu`, terms/privacy), contact, brand constants and the RSD prices (`pricing.starter|pro.monthly|yearly`;
-  Pro includes 3 venues, `pricing.pro.extraVenue` is each one after that). Change links there only.
-- **Concept: opening.** Copy (`i18n/sr.ts` is the source of truth, `en.ts` the translation; `tagline` = "Skeniraj. Otvori. Naruči.")
-  follows the guest's three steps Skeniraj → Otvori → Naruči (`How.astro`, step 3 has a `sub` line "or just browse"); the hero
-  (`HeroVisual.astro`) is one large phone mock in order mode (+ badges, cart bar) rising out of the paper frame — no QR card or
-  table scene (the owner rejected the "card as a door" variant). `Features.astro`
-  leads with ordering (waiter-card mock) and call-waiter (guest bar mock), then six icon cards. Every card is a `hinge-card`
-  (white, 3 px plum left edge + a faint inner gradient); `Cta.astro` is the plum block with a plum-light hinge and the mark oversized
-  at 7 % opacity. `Setup.astro` stacks three `TableCard`s. No textures, folded corners or napkins anywhere.
-- Routes: `/` (Serbian, default, `sr-Latn`) and `/en/` (`src/pages/en/index.astro`), both render `components/Landing.astro`; `/404.html`;
-  `/print/qr-card/` (noindex, excluded from the sitemap). Astro `i18n` config: `defaultLocale: 'sr'`, `prefixDefaultLocale: false`.
-- Copy lives in `src/i18n/sr.ts` (source of truth) and `src/i18n/en.ts`, typed by `Dictionary` in `i18n/types.ts`; `t(locale)`,
-  `localePath()`, `otherLocale()`, `formatRsd()` (sr-RS grouping in both locales, "1.490").
-- `layouts/Base.astro`: title/description per locale, canonical, `hreflang` sr/en/x-default, Open Graph + Twitter (`/og-{locale}.png`,
-  1200×630: plum field, lockup, localized tagline, domain — `scripts/og.mjs`), JSON-LD `Organization` + `SoftwareApplication`
-  (`name` otvori, `alternateName` otvori.menu) with the two RSD offers, font preloads (latin + latin-ext on sr), optional
-  analytics tag (`PUBLIC_ANALYTICS_SRC` + `PUBLIC_ANALYTICS_DOMAIN`, cookieless → no cookie banner). `SITE_URL` (build env) sets `site`.
-- Language switch: `<a data-lang-switch href="/en/">`; on click `scripts/locale.ts` appends the hash of the section currently in view
-  (`#kako #dobijas #cene #pitanja`) so the other locale opens at the same section. Works without JS as a plain link.
-- Styling (`src/styles/global.css`): self-hosted variable woff2 fonts in `public/fonts` (Figtree, Libre Baskerville regular/italic)
-  with `font-display: swap` and metric-matched fallbacks (`size-adjust` etc. → CLS 0). `@theme` tokens: `paper #F7F2EB`, `ink`,
-  `muted #71717A` (white cards) / `muted-paper #66666F` (≥ 4.5:1 on paper), `plum #7A3E48`, `plum-light/pale/soft`, `dark`,
-  Utilities: `hinge-card`, `btn btn-plum|outline|paper|white`. Mobile = design
-  frame 390 (default classes), desktop = frame 1440 (`lg:`). Text inside decorative scenes still has to pass 4.5:1 (Lighthouse audits
-  `aria-hidden` nodes too), so labels there use `text-ink-2`.
-- Brand components: `Mark.astro` (the mark, `currentColor`), `Wordmark.astro` (mark 1.125× the font size + "otvori" serif 400),
-  `TableCard.astro` (the printed card at any size, em-scaled), `QrMock.astro` (fake QR pattern). There are no raster images apart
-  from the OG PNGs and icons, so `astro:assets` is not used.
-- `/print/qr-card/`: plain 90×90 mm card (`@page { size: 90mm 90mm; margin: 0 }`, plum left edge): wordmark, logo slot, QR, table
-  number, the tagline and the short link. Params `venue`, `logo` (image URL), `table`, `qr` (URL to encode, rendered client-side with
-  `qrcode-generator` as SVG) or `qrImage` (ready image URL), `url` (short link text), `lang`. Headless Chrome `--print-to-pdf` yields
-  a single 255.12 × 255.12 pt page.
-- **SEO**: `src/seo.ts` owns the JSON-LD (Organization on every indexable page; SoftwareApplication with monthly
-  `UnitPriceSpecification` offers + a free-trial Offer from `pricing.trialDays`, and FAQPage from `faqItems(dict)` — the
-  same list `Faq.astro` renders — on the landing pages only). `Base.astro` props: `landing` (hreflang + those schemas; false
-  on the blog), `jsonLd`, `ogType`, `ogImage`, `path`. The sitemap sets hreflang per URL (`serialize` in `astro.config.mjs`),
-  only for `/` and `/en/`. `app.`, `api.` and `*.DOMAIN` answer `X-Robots-Tag: noindex` (Caddyfiles) and the CMS/menu
-  shells carry `<meta name="robots" content="noindex">`: only the apex is search content.
-- **Blog** (`/blog/`, Serbian only): posts are `content/blog/*.md` (content collection `src/content.config.ts`, frontmatter
-  `title, description, slug, date, updated?, keyword, category: smena|poslovanje|uporedbe, faq[{q,a}]`); `src/blog.ts` has
-  the helpers (`publishedPosts()` hides future dates, `readingMinutes()`, `articleSchema()`, `breadcrumbSchema()`).
-  `pages/blog/index.astro` (grouped by category), `pages/blog/[slug].astro` (H1, dates, `.post` prose styles in
-  `global.css`, `components/blog/PostFaq.astro` = the landing accordion markup + `scripts/faq.ts`, `BlogCta.astro`, JSON-LD
-  Article + FAQPage + BreadcrumbList, OG `article`), `pages/blog/rss.xml.ts` (`@astrojs/rss`). Shared OG image
-  `public/og-blog.png` (from `scripts/og.mjs`). Shell copy under `blog` in the dictionaries; the footer links "Blog";
-  `Header onLanding={false}` / `Footer home="/"` point the section links back at the landing page.
-- Tests (`test/*.test.ts`, vitest + jsdom): pricing toggle, locale helpers + language switch, FAQ accordion, phone nav,
-  structured data (`seo.test.ts`), blog helpers (`blog.test.ts`). `typecheck` = `astro check`; `lint` = prettier check.
-- Deploy: `deploy/Dockerfile.caddy` builds it with `SITE_URL=https://$DOMAIN` into `/srv/web`, served at the apex; `www.` redirects to the apex.
+- **Build env** (same names as before, mapped in `next.config.ts`): `SITE_URL` (canonical, hreflang, sitemap, OG, JSON-LD),
+  `PUBLIC_ANALYTICS_SRC` + `PUBLIC_ANALYTICS_DOMAIN` (cookieless tag, emitted by `SiteShell` only when both are set),
+  `PUBLIC_QUOTE_ENDPOINT` (contact form POST target; empty = `mailto:`).
+- **`lib/site.ts`** holds every outbound link (register, sign in, demo menu `kafeterija.otvori.menu/t/1`, e-mail), brand
+  constants and the RSD prices (`pricing.starter|pro.monthly|yearly`, `pro.extraVenue`, `setup.from`); `formatRsd()`
+  ("1.490" in both languages), `mailto()`.
+- **Copy**: `content/sr.ts` is the source of truth ("ti" tone), `content/en.ts` the translation, both typed by `SiteContent`
+  in `content/types.ts` (`getContent(locale)`); components contain no text. `routes` (this language's paths), `langSwitch`,
+  `printCard` and `meta.ogImage` are part of the content. The demo menu ("Bašta kod Lipe", fictional) is bilingual: English
+  reuses the Serbian one with primary/alt swapped. Social proof is **placeholder** (`placeholder: true` draws a visible
+  "Primer" tag). The blog is Serbian only; its chrome strings are `content/blog-copy.ts`.
+- **Routes**: two root layouts because `<html lang>` differs — `app/(sr)/` (`/`, `/kako-radi/`, `/cene/`, `/kontakt/`,
+  `/blog/`, `/blog/<slug>/`, `/blog/rss.xml`) and `app/en/` (`/en/`, `/en/how-it-works/`, `/en/pricing/`, `/en/contact/`);
+  both render `components/layout/SiteShell.tsx` and the shared `components/pages/*`. `app/(print)/print/qr-card/` is the
+  bare print layout (noindex). `app/global-not-found.tsx` (`experimental.globalNotFound`) becomes `404.html`.
+  `app/sitemap.ts` (hreflang per translated URL, blog posts), `app/sitemap-index.xml/route.ts` (the old sitemap URL kept
+  alive as an index — CI also tests for it), `app/robots.ts`, `app/manifest.ts`. Section ids are Serbian in both
+  languages (`#kako-radi #sta-dobijas #demo #cene #pitanja`); `#kako` and `#dobijas` remain as legacy anchors.
+- **Design**: warm "ugostiteljski" palette — cream `#f6efe3`, paper, terracotta `#a94a24` (`terra-ink #8f3d1c` for
+  text), dark green `#1f3a2e`, gold accent. **Terracotta button = the free trial, one per screen**; everything else is an
+  outline button or an underlined link (the header button is outline until the hero's own button scrolls away —
+  `lib/useHeroPassed.ts`; `StickyCta` is the phone bar, hidden over pricing cards, the closing CTA, the footer and the
+  contact page). The mark and the "otvori" wordmark (Libre Baskerville outlined to an SVG path in
+  `components/brand/wordmark-path.ts`) are the brand; plum is not used here.
+- **Hero "opening the menu"** (`components/hero/`, CSS in `globals.css`): desktop = pure-CSS 3D cover swing (`rotateY`,
+  ~1.6 s; rotate the `preserve-3d` parent, fade the faces — opacity on the parent flattens it); phones/tablets = two
+  halves slide apart when the phone scrolls into view (`.menu-stage[data-open]`); then `HeroStory` plays scan → menu →
+  two items in the cart → "Narudžbina poslata, sto 7" + the waiter toast, once. `prefers-reduced-motion` = no cover, a
+  static frame; without JS everything is visible (`<noscript>` rule in `SiteShell`).
+- **Sections** (`components/sections/`): Hero, HowItWorks (three scenes in `components/how/StepArt.tsx` that play on
+  entry), Features (seven cards with small working demos in `components/features/FeatureVisuals.tsx`), Demo (guest phone
+  + waiter phone, `components/demo/InteractiveDemo.tsx`, loaded lazily by `DemoLoader` with a same-size placeholder),
+  Setup, Proof, Pricing (`components/pricing/PricingPlans.tsx`: radiogroup toggle, counting prices), Faq
+  (`components/faq/FaqAccordion.tsx`, answers stay in the DOM), FinalCta, Roles (`/kako-radi/`), contact form
+  (`components/contact/ContactForm.tsx`).
+- **Blog**: posts are `content/blog/*.md` (frontmatter `title, description, slug, date, updated?, keyword, category:
+  smena|poslovanje|uporedbe, faq[{q,a}]`, validated by `parsePost()` — a mistake fails the build naming the file).
+  `lib/blog.ts`: `getPublishedPosts()` (future dates hidden), `readingMinutes()`, `renderMarkdown()` (marked; wraps tables,
+  repairs the legacy anchors), `articleSchema()`, `rssFeed()`. Post body styles are the `.post` rules in `globals.css`.
+- **`/print/qr-card/`**: 90×90 mm card (`@page` in the component), params `venue`, `logo`, `table`, `qr` (URL to encode,
+  SVG via `qrcode-generator`) or `qrImage`, `url`, `lang`; `lib/qr-card.ts` (`cardModel()`, `safeImageUrl()`, `qrPath()`)
+  treats every parameter as text or an http(s) image URL only.
+- **SEO**: `lib/seo.ts` (`rootMetadata`, `pageMetadata` with hreflang sr-Latn/en/x-default, `basicMetadata`, Organization,
+  SoftwareApplication with monthly `UnitPriceSpecification` offers + the free trial, FAQPage, BreadcrumbList), rendered by
+  `components/ui/JsonLd.tsx`. `app.`, `api.` and `*.DOMAIN` answer `X-Robots-Tag: noindex` (Caddyfiles): only the apex
+  is search content.
+- **Root `package.json` `overrides`**: `next → sharp 0.35.5` and `fontkit → @swc/helpers 0.5.23` exist only so that adding
+  Next did not raise the versions the API resolves (next lists sharp as an optional dependency it never uses in a static
+  export, and pins a newer `@swc/helpers` that npm would otherwise hoist over pdfkit's). Lint is the same ESLint 10 stack
+  as cms/menu (not `eslint-config-next`), for the same reason.
+- Tests (`test/*.test.ts`, vitest, node): prices/plurals/mailto, content parity sr ↔ en, structured data + metadata +
+  sitemap, blog helpers and every post's frontmatter, the print card. Verified in a real browser at 360/390/768/1280/1920;
+  Lighthouse mobile 99–100/100/100/100 on every page.
+- Deploy: unchanged — `deploy/Dockerfile.caddy` runs `npm run build -w @qr-menu/web` with `SITE_URL=https://$DOMAIN` and
+  copies `apps/web/dist` to `/srv/web`, served at the apex; `www.` redirects to the apex.
 
 ## Deployment (`deploy/`)
 
@@ -898,7 +906,7 @@ the three static builds inside). **Images are built by `.github/workflows/deploy
   `request_body max_size 10MB` and upstream `keepalive 50s` (shorter than Node's 65 s) in front of the API; `app`, `api` and `*`
   must stay DNS-only in Cloudflare (`TRUST_PROXY=1` trusts exactly one hop). Apex = marketing site, `www` → apex, `app.` = CMS SPA + `/api` proxy, `api.` = API, `*.` = menu SPA +
   `/api` proxy; every certificate (incl. the wildcard) via Cloudflare DNS-01 (`CF_API_TOKEN`); zstd/gzip, HSTS and friends,
-  `/assets` + `/_astro` immutable, `index.html`/`sw.js` `no-cache`. `Caddyfile.local` = same routes with `local_certs` for the laptop
+  `/assets` + `/_next/static` immutable, `index.html`/`sw.js` `no-cache`. `Caddyfile.local` = same routes with `local_certs` for the laptop
   stack (`docker-compose.local.yml`, `DOMAIN=localhost`).
 - API in production: `TRUST_PROXY=1`, CORS allowlist = `APP_URL` + `CORS_ORIGINS` (apex, www) + every `{slug}.DOMAIN`, secure
   httpOnly cookies, auth/public-event rate limits, JSON logs, graceful SIGTERM (10 s), migrations on start, `APP_VERSION` = image tag.

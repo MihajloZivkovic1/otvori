@@ -8,3 +8,4 @@ apps/api/uploads
 coverage
 .git
 design
+**/.next

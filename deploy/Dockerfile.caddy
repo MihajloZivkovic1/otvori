@@ -20,8 +20,9 @@ RUN npm run build -w @qr-menu/shared
 # Both apps call /api on their own origin; Caddy proxies it to the API container.
 RUN VITE_API_URL= VITE_DEFAULT_SLUG= npm run build -w @qr-menu/menu
 RUN VITE_API_URL= APP_VERSION="${APP_VERSION}" npm run build -w @qr-menu/cms
-# Marketing site; SITE_URL feeds canonical/hreflang/sitemap, PUBLIC_ANALYTICS_* the optional analytics tag.
-# FEATURE_PAYMENTS (default false, same as the API's flag) decides whether the online-payment copy is rendered.
+# Marketing site (Next.js static export into apps/web/dist); SITE_URL feeds canonical/hreflang/sitemap,
+# PUBLIC_ANALYTICS_* the optional analytics tag. FEATURE_PAYMENTS (default false, same as the API's flag) is still
+# passed, but the site has no online-payment copy yet, so it changes nothing until that copy is written.
 ARG PUBLIC_ANALYTICS_SRC=
 ARG PUBLIC_ANALYTICS_DOMAIN=
 ARG FEATURE_PAYMENTS=false

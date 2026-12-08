@@ -1,5 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /print/
-
-Sitemap: https://otvori.menu/sitemap-index.xml
