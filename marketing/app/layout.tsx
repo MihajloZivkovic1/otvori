@@ -3,6 +3,7 @@ import { Fraunces, Instrument_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
+import { StickyCta } from '@/components/layout/StickyCta';
 import { MotionProvider } from '@/components/ui/MotionProvider';
 import { getContent } from '@/content';
 import { SITE_URL } from '@/lib/site';
@@ -78,6 +79,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             {children}
           </main>
           <Footer content={content} />
+          <StickyCta label={content.cta.primary} note={content.cta.note} />
         </MotionProvider>
       </body>
     </html>
