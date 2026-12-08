@@ -95,7 +95,7 @@ export const sr: SiteContent = {
       {
         key: 'scan',
         title: 'Skeniraj',
-        text: 'Gost uperi kameru u kod na stolu. Bez instalacije, bez prijave i bez tvog Wi-Fi-ja.',
+        text: 'Gost uperi kameru u kod na stolu. Bez instalacije, bez prijave i bez tvog Wi‑Fi‑ja.',
       },
       {
         key: 'open',
@@ -334,7 +334,7 @@ export const sr: SiteContent = {
           },
           {
             q: 'Treba li mi posebna oprema?',
-            a: 'Ne. Dovoljan je telefon ili tablet koji konobari već imaju. Nova narudžbina se oglasi zvukom, pa niko ne mora da gleda u ekran. Nema štampača, nema tableta po stolovima i nema posebnog Wi-Fi-ja za goste.',
+            a: 'Ne. Dovoljan je telefon ili tablet koji konobari već imaju. Nova narudžbina se oglasi zvukom, pa niko ne mora da gleda u ekran. Nema štampača, nema tableta po stolovima i nema posebnog Wi‑Fi‑ja za goste.',
           },
           {
             q: 'Kako konobari dobijaju pristup?',
