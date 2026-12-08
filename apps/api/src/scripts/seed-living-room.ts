@@ -28,6 +28,7 @@ import { insertMenu, syncMenu } from './menu-catalog.js';
  *                                       tags into the items with the same Serbian name, creates the missing ones, deletes nothing)
  *   … --photos-only                   (keeps the live venue; gives the items in `living-room-photos.ts` that have no photo yet theirs)
  *   … --photos-only --replace-category Doručak   (re-syncs that one category with the list, over existing photos)
+ *   … --branding-only                 (keeps the live venue; sets the accent and background colours to the logo's palette)
  *
  * The owner account is created when missing; an existing one keeps its other venues and only gets the password reset.
  * The previous venue's logo and photos are deleted from storage after the transaction commits. Re-runnable.
@@ -40,6 +41,8 @@ const VENUE = {
   menuNote: 'Doručak se služi do 13:00h · Wifi: Livingroom · Pass: livingroom2025 · @living.room.21',
   /** The copper of the line-art logo (the wordmark's green #405038 is too dark for chips). */
   primaryColor: '#B05810',
+  /** The default warm cream; the copper line art sits on it like on the printed menu. */
+  backgroundColor: '#F7F2EB',
   address: 'Beogradska 21',
   city: 'Beograd',
   tables: 10,
@@ -130,6 +133,23 @@ async function attachLivingRoomPhotos(
   return result;
 }
 
+/** Writes the seed's accent and background colours (the logo's copper on cream) to the live venue; theme and logo stay. */
+async function brandingOnly(): Promise<void> {
+  const restaurant = await Restaurant.findOne({ where: { slug: VENUE.slug } });
+  if (!restaurant) {
+    process.stderr.write(`No venue with slug "${VENUE.slug}" — run the full seeder first.\n`);
+    process.exit(2);
+  }
+  const before = { primaryColor: restaurant.primaryColor, backgroundColor: restaurant.backgroundColor };
+  await restaurant.update({ primaryColor: VENUE.primaryColor, backgroundColor: VENUE.backgroundColor });
+  await touchRestaurant(restaurant.id);
+  process.stdout.write(
+    `${VENUE.name}: accent ${before.primaryColor} → ${VENUE.primaryColor}, background ${before.backgroundColor} → ${VENUE.backgroundColor}` +
+      ` (theme "${restaurant.theme}" and the logo left alone)\n`,
+  );
+  await sequelize.close();
+}
+
 async function photosOnly(): Promise<void> {
   const restaurant = await Restaurant.findOne({ where: { slug: VENUE.slug } });
   if (!restaurant) {
@@ -166,6 +186,10 @@ async function removeVenue(restaurant: Restaurant, transaction: Transaction): Pr
 }
 
 async function main(): Promise<void> {
+  if (process.argv.includes('--branding-only')) {
+    await brandingOnly();
+    return;
+  }
   if (process.argv.includes('--photos-only')) {
     await photosOnly();
     return;
@@ -204,6 +228,7 @@ async function main(): Promise<void> {
         tagline: VENUE.tagline,
         menuNote: VENUE.menuNote,
         primaryColor: VENUE.primaryColor,
+        backgroundColor: VENUE.backgroundColor,
         address: VENUE.address,
         city: VENUE.city,
         theme: 'auto',

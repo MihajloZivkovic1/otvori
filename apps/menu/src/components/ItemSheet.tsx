@@ -42,11 +42,10 @@ export function ItemSheet({ item, currency, locale, t, onClose, onAdd = null }: 
 
   return (
     <BottomSheet labelledBy={titleId} onClose={onClose}>
-      <div className="safe-bottom flex flex-col gap-[18px] px-5 pt-2">
-        {item.imageUrl ? (
+      <div className={`safe-bottom flex flex-col gap-[18px] px-5 ${item.imageUrl ? 'pt-2' : 'pt-3'}`}>
+        {/* No photo = no placeholder block: the sheet starts with the name, so the owner can fill photos in over time. */}
+        {item.imageUrl && (
           <img src={item.imageUrl} alt="" width={800} height={800} decoding="async" className="aspect-square max-h-[55vh] w-full rounded-[18px] bg-placeholder object-contain" />
-        ) : (
-          <div className="aspect-square max-h-[55vh] w-full rounded-[18px] bg-placeholder" aria-hidden="true" />
         )}
 
         <div className="flex items-start justify-between gap-3">

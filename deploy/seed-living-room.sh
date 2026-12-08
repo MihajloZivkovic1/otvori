@@ -4,6 +4,7 @@
 #   OWNER_PASSWORD='…' ./seed-living-room.sh            # full seed: venue, owner login, menu, logo, photos
 #   ./seed-living-room.sh --photos-only                  # live venue kept, photos attached to items without one
 #   ./seed-living-room.sh --sync-menu [--category X]     # live venue kept, seed text/prices written by Serbian name
+#   ./seed-living-room.sh --branding-only                # live venue kept, accent/background set to the logo's copper on cream
 #
 # The script only ever touches the venue with slug "living-room-21" / name "Living Room 21" and the owner account
 # living.room.beograd@gmail.com. Every other venue (fabrika, x-caffe, …) is left alone; this file never calls
@@ -20,7 +21,7 @@ fi
 
 if [[ $# -eq 0 ]]; then
   if [[ ${#OWNER_PASSWORD:-} -lt 8 ]]; then
-    echo "Set OWNER_PASSWORD (at least 8 characters) for the full seed, or pass --photos-only / --sync-menu." >&2
+    echo "Set OWNER_PASSWORD (at least 8 characters) for the full seed, or pass --photos-only / --sync-menu / --branding-only." >&2
     exit 2
   fi
   echo "Full seed of Living Room 21 (replaces an existing venue with that slug or name; other venues untouched)."
