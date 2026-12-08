@@ -260,6 +260,8 @@ export const LIVING_ROOM_MAINS: CatalogCategory = {
     item(t('Brancin sa žara', 'Grilled sea bass'), 1950, { description: t('File brancina sa grilovanim povrćem', 'Sea bass fillet with grilled vegetables'), allergens: ['F'] }),
     item(t('Teriyaki losos', 'Teriyaki salmon'), 2200, { description: t('File lososa na žaru, pirinač, teriyaki sos', 'Grilled salmon fillet, rice, teriyaki sauce'), allergens: ['F', 'S', 'G', 'Se'] }),
     item(t('Panko piletina bowl', 'Panko chicken bowl'), 800, { description: t('Pohovani pileći štapići, pirinač i sweet chili sos', 'Crispy panko chicken strips, rice and sweet chili sauce'), allergens: ['G', 'E'] }),
+    // Not on the printed menu, added from the photo shoot (MDK_8787); the price is the bowl's until the owner confirms it.
+    item(t('Pohovani pileći štapići', 'Crispy chicken strips'), 800, { description: t('Pohovani pileći štapići sa pomfritom, kečapom i tartar sosom', 'Crispy chicken strips with fries, ketchup and tartar sauce'), allergens: ['G', 'E'] }),
     item(t('Cezar salata', 'Caesar salad'), 1090, {
       description: t('Mix zelenih salata, rukola, grilovana slanina, piletina, krutoni i cezar dresing', 'Mixed greens, rocket salad, grilled bacon, chicken, croutons and Caesar dressing'),
       allergens: ['G', 'M', 'E', 'F'],

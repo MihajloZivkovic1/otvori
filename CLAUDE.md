@@ -71,10 +71,13 @@ OWNER_PASSWORD=… npm run seed:fabrika -w @qr-menu/api -- --logo logo.png   # t
 npm run seed:fabrika -w @qr-menu/api -- --photos-only   # live venue untouched; items without a photo get theirs from scripts/fabrika-photos.ts
 npm run seed:fabrika -w @qr-menu/api -- --photos-only --replace-category Kafa   # re-sync one category with the list, over existing photos
 npm run seed:fabrika -w @qr-menu/api -- --sync-menu [--category Vino] [--prune]   # live venue kept; seed text/prices/variants written by Serbian name; --prune removes items the seed no longer lists
+OWNER_PASSWORD=… npm run seed:living-room -w @qr-menu/api      # the real Living Room 21 venue (scripts/living-room-menu.ts + its own photos); --sync-menu / --photos-only [--replace-category Doručak] like Fabrika
 ```
 
 Fabrika's own photos live in `apps/api/assets/fabrika-photos/` (800×800 JPEGs, pre-cropped around the dish because the item
 pipeline centre-crops), mapped by Serbian item name in `scripts/fabrika-photos.ts`; the full seed attaches them too.
+Living Room 21's photos live in `apps/api/assets/living-room-21/photos/` the same way (`scripts/living-room-photos.ts`; a
+name used in two categories gets the photo on both items).
 
 `@qr-menu/shared` is a compiled package: consumers import `dist/`. After editing shared, rebuild it (or keep `npm run dev` running).
 

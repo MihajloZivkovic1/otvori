@@ -3,27 +3,31 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Op, type Transaction } from 'sequelize';
 import { env } from '../config/env.js';
-import { Membership, MenuItem, Restaurant, RestaurantTable, User } from '../db/models/index.js';
+import { Category, Membership, MenuItem, Restaurant, RestaurantTable, User } from '../db/models/index.js';
 import { sequelize } from '../db/sequelize.js';
 import { touchRestaurant } from '../modules/shared/touch-restaurant.js';
-import { processLogo } from '../utils/images.js';
+import { processItemImage, processItemThumbnail, processLogo } from '../utils/images.js';
 import { logger } from '../utils/logger.js';
 import { hashPassword } from '../utils/password.js';
 import { buildMenuUrl } from '../utils/public-url.js';
 import { deleteStoredUrl, storage } from '../utils/storage.js';
 import { LIVING_ROOM_MENU } from './living-room-menu.js';
+import { LIVING_ROOM_PHOTOS, LIVING_ROOM_PHOTOS_DIR } from './living-room-photos.js';
 import { insertMenu, syncMenu } from './menu-catalog.js';
 
 /**
  * Creates the real "Living Room 21" venue (Beogradska 21, Vračar) with its printed menu (`living-room-menu.ts`), the
- * arch mark from the venue's logo (`assets/living-room-21/logo.png`, cut out of the PDF the owner sent) and the owner's
- * login, replacing any earlier venue with the same slug or name. No mail is sent: the owner gets the credentials by hand.
+ * arch mark from the venue's logo (`assets/living-room-21/logo.png`, cut out of the PDF the owner sent), the venue's own
+ * dish photos (`living-room-photos.ts`) and the owner's login, replacing any earlier venue with the same slug or name.
+ * No mail is sent: the owner gets the credentials by hand.
  *
  *   OWNER_PASSWORD=… npm run seed:living-room -w @qr-menu/api                                  (dev: tsx)
  *   docker compose … exec -e OWNER_PASSWORD=… api node dist/scripts/seed-living-room.js         (production)
  *   … --logo path/to/other.png        (another logo file instead of the bundled mark; --no-logo skips it)
  *   … --sync-menu [--category Dezerti] (keeps the live venue; writes the seed's text, prices, variants, allergens and
  *                                       tags into the items with the same Serbian name, creates the missing ones, deletes nothing)
+ *   … --photos-only                   (keeps the live venue; gives the items in `living-room-photos.ts` that have no photo yet theirs)
+ *   … --photos-only --replace-category Doručak   (re-syncs that one category with the list, over existing photos)
  *
  * The owner account is created when missing; an existing one keeps its other venues and only gets the password reset.
  * The previous venue's logo and photos are deleted from storage after the transaction commits. Re-runnable.
@@ -70,6 +74,89 @@ async function syncMenuOnly(): Promise<void> {
   await sequelize.close();
 }
 
+/**
+ * Stores the photo of every item named in `LIVING_ROOM_PHOTOS` through the same 800×800 + 160×160 WebP pipeline as a CMS
+ * upload. Items that already have a photo are left alone, so the live venue keeps whatever the owner uploaded — except
+ * in `replaceCategoryId`, which is re-synced with the list: its listed items get their photo over an existing one and
+ * its unlisted items lose theirs. The replaced files are deleted from storage afterwards. Matching is by Serbian name,
+ * so a name used in two categories gets the photo on both items.
+ */
+async function attachLivingRoomPhotos(
+  restaurantId: string,
+  replaceCategoryId: string | null = null,
+): Promise<{ attached: number; cleared: number; kept: string[]; notInMenu: string[] }> {
+  const items = await MenuItem.findAll({ where: { restaurantId } });
+  const result = { attached: 0, cleared: 0, kept: [] as string[], notInMenu: [] as string[] };
+  const replacedUrls: (string | null)[] = [];
+  for (const item of items) {
+    if (item.categoryId !== replaceCategoryId || !item.imageUrl || Object.hasOwn(LIVING_ROOM_PHOTOS, item.name.sr ?? '')) continue;
+    replacedUrls.push(item.imageUrl, item.thumbnailUrl);
+    await item.update({ imageUrl: null, thumbnailUrl: null });
+    result.cleared++;
+  }
+  const processed = new Map<string, Promise<{ webp: Buffer; thumb: Buffer }>>();
+  for (const [name, file] of Object.entries(LIVING_ROOM_PHOTOS)) {
+    const matching = items.filter((item) => item.name.sr === name);
+    if (matching.length === 0) {
+      result.notInMenu.push(name);
+      continue;
+    }
+    for (const item of matching) {
+      if (item.imageUrl && item.categoryId !== replaceCategoryId) {
+        result.kept.push(name);
+        continue;
+      }
+      if (item.imageUrl) replacedUrls.push(item.imageUrl, item.thumbnailUrl);
+      let entry = processed.get(file);
+      if (!entry) {
+        entry = readFile(`${LIVING_ROOM_PHOTOS_DIR}${file}`).then(async (original) => {
+          const [webp, thumb] = await Promise.all([processItemImage(original), processItemThumbnail(original)]);
+          return { webp, thumb };
+        });
+        processed.set(file, entry);
+      }
+      const { webp, thumb } = await entry;
+      const key = `restaurants/${restaurantId}/items/${item.id}-${Date.now()}`;
+      const [imageUrl, thumbnailUrl] = await Promise.all([
+        storage.put(`${key}.webp`, webp, 'image/webp'),
+        storage.put(`${key}-thumb.webp`, thumb, 'image/webp'),
+      ]);
+      await item.update({ imageUrl, thumbnailUrl });
+      result.attached++;
+    }
+  }
+  if (result.attached || result.cleared) await touchRestaurant(restaurantId);
+  for (const url of replacedUrls) await deleteStoredUrl(url);
+  return result;
+}
+
+async function photosOnly(): Promise<void> {
+  const restaurant = await Restaurant.findOne({ where: { slug: VENUE.slug } });
+  if (!restaurant) {
+    process.stderr.write(`No venue with slug "${VENUE.slug}" — run the full seeder first.\n`);
+    process.exit(2);
+  }
+  const replaceCategory = argValue('--replace-category');
+  let replaceCategoryId: string | null = null;
+  if (replaceCategory) {
+    const categories = await Category.findAll({ where: { restaurantId: restaurant.id } });
+    const category = categories.find((candidate) => candidate.name.sr === replaceCategory);
+    if (!category) {
+      process.stderr.write(`No category "${replaceCategory}" in ${VENUE.name} (${categories.map((c) => c.name.sr).join(', ')}).\n`);
+      process.exit(2);
+    }
+    replaceCategoryId = category.id;
+  }
+  const { attached, cleared, kept, notInMenu } = await attachLivingRoomPhotos(restaurant.id, replaceCategoryId);
+  process.stdout.write(
+    `${VENUE.name}: ${attached} photo(s) attached` +
+      `${replaceCategory ? `, ${cleared} removed (category "${replaceCategory}" re-synced with the list)` : ''}` +
+      `${kept.length ? `\nAlready had a photo (left alone): ${kept.join(', ')}` : ''}` +
+      `${notInMenu.length ? `\nNo item with that name in the menu: ${notInMenu.join(', ')}` : ''}\n`,
+  );
+  await sequelize.close();
+}
+
 /** Deletes the venue (rows cascade) and returns its stored photo and logo URLs for `deleteStoredUrl()` after commit. */
 async function removeVenue(restaurant: Restaurant, transaction: Transaction): Promise<string[]> {
   const items = await MenuItem.findAll({ where: { restaurantId: restaurant.id }, attributes: ['imageUrl', 'thumbnailUrl'], transaction });
@@ -79,6 +166,10 @@ async function removeVenue(restaurant: Restaurant, transaction: Transaction): Pr
 }
 
 async function main(): Promise<void> {
+  if (process.argv.includes('--photos-only')) {
+    await photosOnly();
+    return;
+  }
   if (process.argv.includes('--sync-menu')) {
     await syncMenuOnly();
     return;
@@ -145,9 +236,11 @@ async function main(): Promise<void> {
     await restaurant.update({ logoUrl: url });
     await touchRestaurant(restaurant.id);
   }
+  const { attached: photos, notInMenu } = await attachLivingRoomPhotos(restaurant.id);
 
   process.stdout.write(
-    `${VENUE.name}: ${LIVING_ROOM_MENU.length} categories, ${itemCount} items, ${VENUE.tables} tables` +
+    `${VENUE.name}: ${LIVING_ROOM_MENU.length} categories, ${itemCount} items, ${VENUE.tables} tables, ${photos} photos` +
+      `${notInMenu.length ? ` (no item named: ${notInMenu.join(', ')})` : ''}` +
       `${logoPng ? ', logo uploaded' : ', no logo'}${replaced ? ` (${replaced} old venue(s) replaced)` : ''}\n` +
       `Menu: ${buildMenuUrl(VENUE.slug)}\nSign in at ${env.APP_URL}: ${OWNER.email}\n`,
   );
