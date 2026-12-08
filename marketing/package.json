@@ -9,7 +9,7 @@
     "preview": "npx --yes serve@14 out --listen 4401",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "og": "node scripts/og.mjs"
+    "assets": "node scripts/assets.mjs"
   },
   "engines": {
     "node": ">=22"
